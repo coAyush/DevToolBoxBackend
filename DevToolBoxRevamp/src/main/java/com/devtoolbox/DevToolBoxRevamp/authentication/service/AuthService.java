@@ -61,6 +61,8 @@ public class AuthService {
     private final JwtService jwtService;
     private final ApplicationEventPublisher eventPublisher;
     private final SubscriptionRepository subscriptionRepository;
+    @Value("${oauth.public-base-url:}")
+    private String publicBaseUrl;
     @Value("${frontend.url:http://localhost:5173}")
     private String frontendUrl;
     @Transactional
@@ -275,17 +277,13 @@ public class AuthService {
         log.info("Role: {}", roles);
         log.info("Context path: {}", request.getContextPath());
 
-        String redirectUrl = request.getContextPath()
+        String redirectUrl = publicBaseUrl+request.getContextPath()
                 + "/oauth2/authorization/"
                 + provider.toLowerCase();
 
         log.info("Redirect URL: {}", redirectUrl);
         response.sendRedirect(redirectUrl);
-        response.sendRedirect(
-                request.getContextPath()
-                        + "/oauth2/authorization/"
-                        + provider.toLowerCase()
-        );    }
+    }
 
     @Transactional
     @SneakyThrows
