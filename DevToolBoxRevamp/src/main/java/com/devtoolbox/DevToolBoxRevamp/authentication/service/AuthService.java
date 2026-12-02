@@ -173,7 +173,10 @@ public class AuthService {
         if(savedOtp==null || !savedOtp.equals(otp)){
             throw new GenericException("Otp verification failed");
         }
-        int flag=userRepository.updateIsVerifiedByiD(user.getId());
+        int flag =0;
+        if(!otpVerificationDto.getIsFromPasswordReset()) {
+            flag=userRepository.updateIsVerifiedByiD(user.getId());
+        }
         stringRedisTemplate.delete(Key);
         if(flag<0){
             throw new RuntimeException("Internal Server error");
