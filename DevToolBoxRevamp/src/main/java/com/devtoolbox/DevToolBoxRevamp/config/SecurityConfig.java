@@ -42,7 +42,9 @@ public class SecurityConfig {
             "/api/refresh/access-token",
             "/swagger-resources/**",
             "/webjars/**",
-            "/api/health/active"
+            "/api/health/active",
+            "/api/forgot-password",
+            "/api/reset-password"
     };
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, OAuth2LoginSuccessHandler successHandler) throws Exception {

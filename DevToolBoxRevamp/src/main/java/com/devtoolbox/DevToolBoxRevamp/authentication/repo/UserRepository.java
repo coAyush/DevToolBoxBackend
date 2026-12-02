@@ -54,4 +54,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             @Param("apiKey") String apiKey
     );
 
+    @Modifying
+    @Query(value = """
+            UPDATE users
+            SET password= :newPassword
+            WHERE id= :userId
+            """,nativeQuery = true)
+    int updatePassword(@Param("userId") UUID userId, @Param("newPassword") String newPassword);
 }

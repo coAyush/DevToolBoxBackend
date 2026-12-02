@@ -1,10 +1,10 @@
 package com.devtoolbox.DevToolBoxRevamp.authentication.controller;
 
+import com.devtoolbox.DevToolBoxRevamp.authentication.dto.requestdto.*;
 import com.devtoolbox.DevToolBoxRevamp.authentication.service.AuthService;
 import com.devtoolbox.DevToolBoxRevamp.comm.ApiResponse;
-import com.devtoolbox.DevToolBoxRevamp.authentication.dto.requestdto.LoginRequestDto;
-import com.devtoolbox.DevToolBoxRevamp.authentication.dto.requestdto.OtpVerificationDto;
-import com.devtoolbox.DevToolBoxRevamp.authentication.dto.requestdto.UserRegistrationRequestDto;
+import com.devtoolbox.DevToolBoxRevamp.common.CurrentUser;
+import com.devtoolbox.DevToolBoxRevamp.common.CurrentUserPrincipal;
 import com.devtoolbox.DevToolBoxRevamp.exception.customException.GenericException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -60,4 +60,17 @@ public class AuthController {
     public  void refreshToken(HttpServletRequest request,HttpServletResponse response,@CookieValue("refreshToken") String refreshCookie)  {
         authService.regenerateAccessToken(request,response,refreshCookie);
     }
+
+    @PostMapping("/forgot-password")
+    @Operation(description = "forgot password endpoint",summary = "used to regenerate password if its forgotten")
+    public  ResponseEntity<ApiResponse> forgotPassword(@Valid @RequestBody ForgotPasswordDto dto) {
+        return ResponseEntity.ok(authService.forgotPassword(dto));
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(description = "forgot password endpoint",summary = "used to regenerate password if its forgotten")
+    public  ResponseEntity<ApiResponse> resetPassword( @Valid @RequestBody ResetPasswordDto dto) {
+        return ResponseEntity.ok(authService.resetPassword(dto));
+    }
+
 }

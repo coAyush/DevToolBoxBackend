@@ -96,6 +96,8 @@ public class JwtFilter extends OncePerRequestFilter {
                 || path.equals("/api/verifyOtp")
                 || path.equals("/api/refresh/access-token")
                 || path.equals("/api/health/active")
+                || path.equals("/api/forgot-password")
+                || path.equals("/api/reset-password")
                 || (request.getMethod().equals("GET")
                 && path.matches("/*"));
         log.debug(request.getRequestURI());

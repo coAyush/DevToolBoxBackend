@@ -22,4 +22,8 @@ public class OtpVerificationDto {
     @NotBlank
     @Size(max = 6)
     private String otp;
+
+    @NotNull
+    @Builder.Default
+    private Boolean isFromPasswordReset=true;
 }

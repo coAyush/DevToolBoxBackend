@@ -1,5 +1,6 @@
 package com.devtoolbox.DevToolBoxRevamp.authentication.service;
 
+import com.devtoolbox.DevToolBoxRevamp.authentication.dto.requestdto.*;
 import com.devtoolbox.DevToolBoxRevamp.authentication.event.RefreshTokenEvent;
 import com.devtoolbox.DevToolBoxRevamp.authentication.repo.UserRepository;
 import com.devtoolbox.DevToolBoxRevamp.authentication.repo.model.AuthProvider;
@@ -7,11 +8,9 @@ import com.devtoolbox.DevToolBoxRevamp.authentication.repo.model.Roles;
 import com.devtoolbox.DevToolBoxRevamp.comm.ApiResponse;
 import com.devtoolbox.DevToolBoxRevamp.comm.GetDetails;
 import com.devtoolbox.DevToolBoxRevamp.comm.ResponseHelper;
+import com.devtoolbox.DevToolBoxRevamp.common.CurrentUserPrincipal;
 import com.devtoolbox.DevToolBoxRevamp.common.EmailService;
 import com.devtoolbox.DevToolBoxRevamp.common.OtpService;
-import com.devtoolbox.DevToolBoxRevamp.authentication.dto.requestdto.LoginRequestDto;
-import com.devtoolbox.DevToolBoxRevamp.authentication.dto.requestdto.OtpVerificationDto;
-import com.devtoolbox.DevToolBoxRevamp.authentication.dto.requestdto.UserRegistrationRequestDto;
 import com.devtoolbox.DevToolBoxRevamp.authentication.dto.responseDto.OtpVerificationResponseDto;
 import com.devtoolbox.DevToolBoxRevamp.exception.customException.GenericException;
 import com.devtoolbox.DevToolBoxRevamp.authentication.repo.model.User;
@@ -20,13 +19,18 @@ import com.devtoolbox.DevToolBoxRevamp.security.JwtService;
 import com.devtoolbox.DevToolBoxRevamp.users.repo.SubscriptionRepository;
 import com.devtoolbox.DevToolBoxRevamp.users.repo.model.Subscription;
 import com.devtoolbox.DevToolBoxRevamp.users.repo.model.UserTier;
+import com.devtoolbox.DevToolBoxRevamp.util.PasswordEncoding;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.coyote.BadRequestException;
+import org.apache.coyote.Response;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -65,6 +69,7 @@ public class AuthService {
     private String publicBaseUrl;
     @Value("${frontend.url:http://localhost:5173}")
     private String frontendUrl;
+    private final PasswordEncoder passwordEncoding;
     @Transactional
     public ApiResponse registerUser (UserRegistrationRequestDto userRegistrationRequestDto) throws GenericException {
         log.info("register endpoint hit for email : {}",userRegistrationRequestDto.getEmail());
@@ -172,6 +177,9 @@ public class AuthService {
         stringRedisTemplate.delete(Key);
         if(flag<0){
             throw new RuntimeException("Internal Server error");
+        }
+        if(otpVerificationDto.getIsFromPasswordReset()){
+            return ResponseHelper.success("Otp sent to your mail successfully");
         }
         String accessToken=jwtService.generateAccessToken(user);
         String accessTokenKey=VALID_ACCESS_TOKEN+user.getId();
@@ -335,5 +343,47 @@ public class AuthService {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
         response.setStatus(HttpServletResponse.SC_OK);
+    }
+    @Transactional
+    public ApiResponse forgotPassword(@Valid ForgotPasswordDto dto) {
+        log.info("In forgot password");
+        log.debug("email : {}",dto.getEmail());
+        String email=dto.getEmail();
+        User user=userRepository.findByEmail(email);
+        if(user==null){
+            log.info("email not found {}",email);
+            throw new GenericException("Invalid email entered or user never created");
+        }
+        String key=REDIS_KEY+user.getId();
+        String otp= otpService.generateOtp();
+        stringRedisTemplate.opsForValue().set(key,otp,OTP_EXPIRY);
+        emailService.sendOtp(user.getEmail(),"Otp for regenerating password",otp);
+        log.info("Otp {} has been sent to {}",otp,user.getEmail());
+        return ResponseHelper.success("Otp has been sent");
+    }
+
+    @Transactional
+    @SneakyThrows
+    public  ApiResponse resetPassword(@Valid ResetPasswordDto dto) {
+        log.info("In reset password");
+        String newPassword=dto.getNewPassword();
+        if(newPassword==null || newPassword.isEmpty()){
+            log.info("Password not provided for email {}",dto.getEmail());
+            throw new BadRequestException("Password not provided for reset");
+        }
+        newPassword=newPassword.trim();
+        newPassword=passwordEncoding.encode(newPassword);
+        String confirmPassword=dto.getConfirmPassword();
+        User user=userRepository.findByEmail(dto.getEmail());
+        if(user==null){
+            log.info("email not found {}",dto.getEmail());
+            throw new GenericException("Invalid email entered or user never created");
+        }
+        int flag=userRepository.updatePassword(user.getId(),newPassword);
+        if(flag==0){
+            log.error("Password reset failed for user {}",user.getId());
+            throw new GenericException("Password reset failed.Please Try Again");
+        }
+        return ResponseHelper.success("Password modified successfully");
     }
 }
