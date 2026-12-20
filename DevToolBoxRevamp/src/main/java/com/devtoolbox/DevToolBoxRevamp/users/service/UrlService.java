@@ -26,8 +26,7 @@ import org.unbrokendome.base62.Base62;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -143,13 +142,33 @@ public class UrlService {
     @Transactional
     public ApiResponse getUrlDashboardAnalytics(CurrentUserPrincipal user,Integer toolId,Integer subToolId){
         List<Url> urls=urlRepository.findAllByUserId(user.userId);
-        List<UrlDashboardResponseDto>dashboardResponse=new ArrayList<>();
         for(Url url:urls){
             urlClickPersistenceService.preserveUrlClicks(url.getId());
         }
         urls=urlRepository.findAllByUserId(user.userId);
-
-        for (Url url : urls) {
+        Comparator<Url>weakfirst=Comparator
+                .comparingLong(Url::getClickCount)
+                .thenComparing(Url::getLastClickedAt,Comparator.nullsFirst(Comparator.naturalOrder()));
+        PriorityQueue<Url>pq=new PriorityQueue<>(weakfirst);
+        int k=5,c=0;
+        for(Url u:urls){
+            if(c<k) {
+                pq.offer(u);
+                c++;
+            }
+            else{
+                Url p=pq.peek();
+                long count=p.getClickCount();
+                if(count<u.getClickCount()){
+                    pq.offer(u);
+                    pq.poll();
+                }
+            }
+        }
+        List<Url>topUrls=new ArrayList<>(pq);
+        topUrls.sort(weakfirst.reversed());
+        List<UrlDashboardResponseDto>dashboardResponse=new ArrayList<>();
+        for (Url url : topUrls) {
             UrlDashboardResponseDto response =
                     UrlDashboardResponseDto.builder()
                             .id(url.getId())
@@ -164,6 +183,7 @@ public class UrlService {
             dashboardResponse.add(response);
         }
 
+        log.info(topUrls.toString());
         return ResponseHelper.commonSuccess(
                 "Url Dashboard analytics data :",
                 GetDetails.<List<UrlDashboardResponseDto>>builder()
